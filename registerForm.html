@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>College Event System</title>
+
+    <!-- QR Code Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Use explicit minified version of html5-qrcode to avoid ambiguous unpkg entrypoints -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js" type="text/javascript"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Orbitron:wght@500;700&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+    <style>
+        /* --- CSS --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+        body {
+            display: flex; justify-content: center; align-items: center; min-height: 100vh;
+            background: #0f0c29; background: linear-gradient(to right, #24243e, #6155de, #0f0c29);
+            overflow-x: hidden; padding: 20px;
+        }
+
+        /* Background Animation */
+        .background { position: fixed; width: 100vw; height: 100vh; top: 0; left: 0; z-index: 0; overflow: hidden; }
+        .blob { position: absolute; filter: blur(80px); opacity: 0.6; animation: move 10s infinite alternate; }
+        .blob-1 { top: 10%; left: 20%; width: 300px; height: 300px; background: #ff00cc; border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%; }
+        .blob-2 { bottom: 10%; right: 20%; width: 350px; height: 350px; background: #3333ff; border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; animation: move 15s infinite alternate-reverse; }
+
+        @keyframes move { from { transform: translate(0, 0); } to { transform: translate(50px, 50px); } }
+
+        /* Main Container */
+        .container {
+            position: relative; z-index: 10; width: 100%; max-width: 700px;
+            background: rgba(255, 255, 255, 0.05); box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            padding: 40px; animation: fadeIn 1s ease-in-out;
+            transition: height 0.3s ease;
+        }
+
+        h2 {
+            color: #fff; text-align: center; font-size: 1.8rem; margin-bottom: 20px;
+            letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+
+        /* Navigation Tabs */
+        .tabs { display: flex; gap: 10px; margin-bottom: 30px; background: rgba(0,0,0,0.2); padding: 5px; border-radius: 50px; }
+        .tab-btn {
+            flex: 1; padding: 10px; border: none; background: transparent; color: #aaa;
+            border-radius: 50px; cursor: pointer; font-weight: 600; transition: 0.3s;
+        }
+        .tab-btn.active { background: #03e9f4; color: #000; box-shadow: 0 0 15px #03e9f4; }
+
+        /* Form Styling */
+        form { display: grid; gap: 15px; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+
+        .input-group { position: relative; }
+        .input-group input, .input-group select {
+            width: 100%; padding: 12px 0; font-size: 15px; color: #fff; margin-bottom: 5px;
+            border: none; border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+            outline: none; background: transparent; transition: 0.5s;
+        }
+        .input-group label {
+            position: absolute; top: 12px; left: 0; font-size: 13px; color: rgba(255, 255, 255, 0.5);
+            pointer-events: none; transition: 0.5s; text-transform: uppercase;
+        }
+        .input-group input:focus ~ label, .input-group input:valid ~ label,
+        .input-group select:focus ~ label, .input-group select:valid ~ label {
+            top: -10px; font-size: 10px; color: #03e9f4;
+        }
+        .input-group input:focus, .input-group select:focus { border-bottom: 2px solid #03e9f4; }
+        input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+        select option { background-color: #24243e; color: white; }
+
+        /* Button */
+        .action-btn {
+            width: 100%; padding: 15px; background: linear-gradient(45deg, #03e9f4, #00d2ff);
+            border: none; border-radius: 50px; color: #000; font-size: 16px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 2px; cursor: pointer; transition: 0.5s;
+            box-shadow: 0 0 10px #03e9f4; margin-top: 10px;
+        }
+        .action-btn:hover { box-shadow: 0 0 30px #03e9f4; transform: translateY(-3px); }
+
+        /* Ticket View */
+        #ticket-view { display: none; text-align: center; border: 2px dashed #03e9f4; padding: 20px; border-radius: 15px; margin-top:20px; background: rgba(0,0,0,0.3); }
+        .ticket-title { font-family: 'Orbitron'; color: #03e9f4; letter-spacing: 2px; margin-bottom: 10px; }
+        #qrcode { display: flex; justify-content: center; margin: 15px 0; }
+        .uid-text { font-family: 'Orbitron'; font-size: 1.5rem; color: #fff; letter-spacing: 3px; }
+
+        /* Scanner View */
+        #verify-section { display: none; text-align: center; }
+        #reader { width: 100%; border-radius: 10px; border: 2px solid #03e9f4; margin-bottom: 15px; overflow: hidden; }
+        .scan-result { padding: 15px; border-radius: 10px; margin-top: 10px; display: none; }
+        .scan-success { background: rgba(0, 255, 0, 0.2); border: 1px solid lime; color: lime; display: block; }
+        .scan-error { background: rgba(255, 0, 0, 0.2); border: 1px solid red; color: red; display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @media (max-width: 600px) { .row { grid-template-columns: 1fr; } .container { padding: 25px; } }
+    </style>
+</head>
+<body>
+
+    <div class="background">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <div class="container">
+        <!-- Tab Navigation -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('register')">Registration</button>
+            <button class="tab-btn" onclick="switchTab('verify')">Verification (Admin)</button>
+        </div>
+
+        <!-- SECTION 1: REGISTRATION -->
+        <div id="register-section">
+            <h2>College Counseling Registration</h2>
+            <form id="regForm">
+                <input type="hidden" name="action" value="register"> <!-- Hidden Action Field -->
+
+                <div class="input-group">
+                    <input type="text" name="Name" required>
+                    <label>Full Name</label>
+                </div>
+                <div class="row">
+                    <div class="input-group">
+                        <input type="number" name="Age" required>
+                        <label>Age</label>
+                    </div>
+                    <div class="input-group">
+                        <input type="date" name="DOB" required style="color: rgba(255,255,255,0.8);">
+                        <label style="top: -10px; font-size: 10px; color: #03e9f4;">Date of Birth</label>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <input type="text" name="Year" required>
+                    <label>Current Year / Semester</label>
+                </div>
+                <div class="input-group">
+                    <select name="Branch" required>
+                        <option value="" disabled selected></option>
+                        <option value="Computer Science (CSE)">Computer Science (CSE)</option>
+                        <option value="Information Science (ISE)">Information Science (ISE)</option>
+                        <option value="Electronics (ECE)">Electronics (ECE)</option>
+                        <option value="Mechanical (ME)">Mechanical (ME)</option>
+                        <option value="Civil (CV)">Civil (CV)</option>
+                        <option value="Artificial Intelligence (AI)">Artificial Intelligence (AI)</option>
+                        <option value="Biotech">Biotech</option>
+                    </select>
+                    <label>Engineering Branch</label>
+                </div>
+                <div class="row">
+                    <div class="input-group">
+                        <input type="text" name="Place" required>
+                        <label>Place / City</label>
+                    </div>
+                    <div class="input-group">
+                        <input type="text" name="Taluk" required>
+                        <label>Taluk</label>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <input type="text" name="District" required>
+                    <label>District</label>
+                </div>
+                <div class="row">
+                    <div class="input-group">
+                        <input type="tel" name="Phone" pattern="[0-9]{10}" required>
+                        <label>Phone Number</label>
+                    </div>
+                    <div class="input-group">
+                        <input type="email" name="Email" required>
+                        <label>Email ID</label>
+                    </div>
+                </div>
+
+                <button type="submit" class="action-btn" id="regBtn">Register & Get Ticket</button>
+            </form>
+
+            <!-- Digital Ticket (Hidden until success) -->
+            <div id="ticket-view">
+                <div class="ticket-title">OFFICIAL EVENT PASS</div>
+                <h3 id="tName" style="color: white; margin: 10px 0;"></h3>
+                <div id="qrcode"></div>
+                <div id="tUid" class="uid-text"></div>
+                <p style="color: #aaa; font-size: 12px; margin-top: 10px;">Please take a screenshot of this ticket.</p>
+                <button onclick="location.reload()" class="action-btn" style="background: #333; color: #fff; margin-top: 15px;">New Registration</button>
+            </div>
+        </div>
+
+        <!-- SECTION 2: VERIFICATION -->
+        <div id="verify-section">
+            <h2>Admin Verification</h2>
+            <div id="reader"></div>
+            <div id="scan-result" class="scan-result"></div>
+
+            <button onclick="startScanner()" class="action-btn">Start Camera</button>
+            <button onclick="stopScanner()" class="action-btn" style="background: #ff4444; color: white;">Stop Camera</button>
+        </div>
+
+    </div>
+
+    <script>
+        // -----------------------------------------------------------
+        // ⚠ PASTE YOUR NEW GOOGLE APPS SCRIPT URL HERE
+        // -----------------------------------------------------------
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbysgOz2Or_zSrSzUPVBtSWbgnUmvJhq8YDVIHJNVar4Jk-CaSsOufeyEDZF-S0chKMd/exec";
+        // -----------------------------------------------------------
+
+        let html5QrcodeScanner = null;
+
+        // --- Tab Switching Logic ---
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            if (tab === 'register') {
+                document.getElementById('register-section').style.display = 'block';
+                document.getElementById('verify-section').style.display = 'none';
+                document.querySelector('.tab-btn:nth-child(1)').classList.add('active');
+                stopScanner();
+            } else {
+                document.getElementById('register-section').style.display = 'none';
+                document.getElementById('verify-section').style.display = 'block';
+                document.querySelector('.tab-btn:nth-child(2)').classList.add('active');
+            }
+        }
+
+        // Ensure initial correct tab visibility
+        switchTab('register');
+
+        // --- 1. REGISTRATION LOGIC ---
+        const regForm = document.getElementById('regForm');
+        regForm.addEventListener('submit', e => {
+            e.preventDefault();
+            const btn = document.getElementById('regBtn');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating Ticket...';
+            btn.disabled = true;
+
+            fetch(SCRIPT_URL, { method: 'POST', body: new FormData(regForm) })
+            .then(res => res.json())
+            .then(data => {
+                if (data.result === 'success') {
+                    // Hide Form, Show Ticket
+                    regForm.style.display = 'none';
+                    document.getElementById('ticket-view').style.display = 'block';
+
+                    document.getElementById('tName').innerText = data.name || '';
+                    document.getElementById('tUid').innerText = data.id || '';
+
+                    // Clear previous QR (if any) then generate
+                    const qrContainer = document.getElementById("qrcode");
+                    qrContainer.innerHTML = "";
+                    new QRCode(qrContainer, {
+                        text: data.id,
+                        width: 180,
+                        height: 180,
+                        colorDark : "#000000",
+                        colorLight : "#ffffff"
+                    });
+                } else {
+                    alert("Error: " + (data.error || "Unknown error"));
+                    btn.innerText = "Try Again";
+                    btn.disabled = false;
+                }
+            })
+            .catch(err => {
+                alert("Network Error. Please check connection.");
+                btn.innerText = "Register";
+                btn.disabled = false;
+                console.error(err);
+            });
+        });
+
+        // --- 2. VERIFICATION LOGIC (Scanner) ---
+        function startScanner() {
+            // Hide/clear previous result
+            const resBox = document.getElementById('scan-result');
+            resBox.style.display = 'none';
+            resBox.innerHTML = '';
+
+            if (html5QrcodeScanner) {
+                // already started or existed - try to clear first
+                html5QrcodeScanner.clear().catch(()=>{}); // ignore if not active
+                html5QrcodeScanner = null;
+            }
+
+            // create new instance
+            html5QrcodeScanner = new Html5Qrcode("reader");
+
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+            html5QrcodeScanner.start(
+                { facingMode: "environment" },
+                config,
+                (decodedText) => {
+                    // Stop scanning while verifying to avoid duplicate hits
+                    html5QrcodeScanner.stop().then(() => {
+                        verifyTicket(decodedText);
+                    }).catch(err => {
+                        // even if stop fails, attempt verification
+                        verifyTicket(decodedText);
+                    });
+                },
+                (errorMessage) => {
+                    // quiet: typical frame errors are fine
+                    //console.debug("QR frame error:", errorMessage);
+                }
+            ).catch(err => {
+                console.error("Unable to start scanner:", err);
+                const resBox = document.getElementById('scan-result');
+                resBox.style.display = 'block';
+                resBox.className = 'scan-result scan-error';
+                resBox.innerHTML = `<i class="fas fa-times-circle"></i> Camera initialization failed.`;
+            });
+        }
+
+        function stopScanner() {
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.stop()
+                .then(() => {
+                    return html5QrcodeScanner.clear();
+                })
+                .catch(err => {
+                    // ignore errors during stop/clear but log
+                    console.warn("Scanner stop/clear error:", err);
+                })
+                .finally(() => {
+                    html5QrcodeScanner = null;
+                });
+            }
+        }
+
+        function verifyTicket(uid) {
+            const resBox = document.getElementById('scan-result');
+            resBox.style.display = 'block';
+            resBox.className = 'scan-result'; // reset class
+            resBox.style.background = '#333';
+            resBox.innerHTML = 'Verifying <i class="fas fa-spinner fa-spin"></i>';
+
+            const formData = new FormData();
+            formData.append("action", "verify");
+            formData.append("uid", uid);
+
+            fetch(SCRIPT_URL, { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => {
+                if (data.result === 'approved') {
+                    resBox.className = 'scan-result scan-success';
+                    // Use template literal so HTML is set as a string and data.name interpolates safely
+                    resBox.innerHTML = `<i class="fas fa-check-circle"></i> ACCESS GRANTED<br><b>${data.name || ''}</b>`;
+                } else if (data.result === 'duplicate') {
+                    resBox.className = 'scan-result scan-error';
+                    resBox.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ALREADY CHECKED IN<br><b>${data.name || ''}</b>`;
+                } else {
+                    resBox.className = 'scan-result scan-error';
+                    resBox.innerHTML = `<i class="fas fa-times-circle"></i> INVALID TICKET`;
+                }
+
+                // Restart scanner after 3 seconds (if verify tab still active)
+                setTimeout(() => {
+                    // only restart if verify-section is visible
+                    if (document.getElementById('verify-section').style.display !== 'none') {
+                        startScanner();
+                    }
+                }, 3000);
+            })
+            .catch(err => {
+                resBox.className = 'scan-result scan-error';
+                resBox.innerHTML = `<i class="fas fa-times-circle"></i> VERIFICATION FAILED`;
+                console.error(err);
+                // try to restart after short delay
+                setTimeout(() => {
+                    if (document.getElementById('verify-section').style.display !== 'none') {
+                        startScanner();
+                    }
+                }, 3000);
+            });
+        }
+    </script>
+</body>
+</html>
